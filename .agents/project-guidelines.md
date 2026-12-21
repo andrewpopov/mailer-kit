@@ -1,27 +1,39 @@
 # mailer-kit project guidelines
 
-The single outbound-mail transport primitive: nodemailer over SMTP configured from env, with html + attachments, injectable logging, graceful-degradation send, and a test seam. Content/templates stay app-specific.
+`@andrewpopov/mailer-kit`: the fleet's outbound-mail transport primitive, nodemailer over SMTP configured from env. It owns transport only; email content and templates stay in the app. One entry point (`src/index.ts`). Behaviour and exports: the README `## API`. Fleet-wide boundaries: `packages-meta`.
 
-This is a package in the shared fleet documented by `packages-meta`. Fleet-wide
-architecture, maturity criteria, and composition rules live there; personal
-workflow standards load from `agent_brain` via the directory tree.
+## Commands and gates
 
-## Source of truth
+Run each through `lane run --repo mailer-kit --lane <lane> -- <cmd>` (`~/proj/CLAUDE.md`, *Tests and lanes*).
 
-- This package's source and packed exports are authoritative for its behavior.
-- `packages-meta` owns cross-package boundaries and the catalog entry.
-- `agent_brain/knowledge/shared-package-standards.md` governs code standards;
-  `CONTRIBUTING.md` and `RELEASING.md` in this repo govern contribution and
-  release mechanics.
+| Command | What it does |
+|---|---|
+| `npm run typecheck` | `tsc --noEmit -p tsconfig.typecheck.json` |
+| `npm test` | `vitest run` (`src/__tests__/index.test.ts`) |
+| `npm run compile` | `tsc` into `dist/` |
+| `npm run verify:dist-fresh` | fails when committed `dist/` differs from a fresh compile |
+| `npm run verify:pack` | packs the tarball and checks CJS and ESM named exports in a throwaway project |
+| `npm run verify` | typecheck, test, compile, verify:dist-fresh, verify:pack, in that order |
+| `npm run release:check` / `release:hygiene` | release-kit gates (see `RELEASING.md`) |
 
-## Rules
+`.githooks/pre-push` (enabled by `npm run hooks`) runs `npm install --prefer-offline`, fails if the lockfile moves, runs `deploy-kit verify-pins`, then `npm run verify`. `.github/workflows/ci.yml` runs typecheck, test, verify:pack, a `git diff --exit-code dist` after compile, and `release:hygiene` on pull requests.
 
-- Packages own reusable mechanism; consuming applications own product policy,
-  storage, routing, authorization enforcement, and operational authority.
-- Prefer typed contracts and host adapters over package-to-package runtime
-  dependencies.
-- Keep the public API surface deliberate: every export is a compatibility
-  commitment. Follow the release flow in `RELEASING.md` (patch-note fragments,
-  version gates) for any user-visible change.
-- Run the repo's verification gate (see `package.json` scripts / CI) before
-  calling work done.
+## Architecture rules
+
+- `src/index.ts` is the only entry point; every export is a compatibility commitment.
+- One runtime dependency: `nodemailer`. The transport is injectable (`transportFactory`) so tests never open a socket.
+- No retries: an SMTP retry can duplicate a message. Retries and idempotency belong to the app's queue.
+- `onSent` and `onSkipped` are observers; their failures are swallowed and never change the delivery outcome.
+- Malformed host, port, from address, default or timeout throws `MailerConfigurationError` before any transport exists.
+- `from` accepts a bare email or `Name <email>`; control characters are rejected (header injection). The `SMTP_USER` fallback must be a bare email.
+- `dist/` is committed and must match `src/`.
+
+## Conventions
+
+- A user-visible change adds a fragment under `.changes/unreleased/` (`RELEASING.md`).
+- Code standards: `agent_brain/knowledge/shared-package-standards.md`. Contribution and release mechanics: `CONTRIBUTING.md`, `RELEASING.md`.
+
+## Pointers
+
+- `README.md` `## API`: exports, options, env vars, errors.
+- `packages-meta`: fleet architecture and composition rules.
