@@ -21,7 +21,7 @@ The env var names above are the defaults — remap them per consumer via
 ## Install
 
 ```
-npm install github:andrewpopov/mailer-kit#v0.5.2
+npm install github:andrewpopov/mailer-kit#v0.6.1
 ```
 
 ## Use
@@ -55,18 +55,37 @@ export { isValidEmail } from '@andrewpopov/mailer-kit';
 
 ## API
 
-| Export | Purpose |
-|---|---|
-| `createMailer(options)` | Build a mailer bound to options. |
-| `mailer.sendMail(input)` | Send; **throws** if unconfigured or on transport failure. |
-| `mailer.sendMailBestEffort(input)` | Send if configured, else `{ sent: false }` (no throw). |
-| `mailer.isEmailConfigured()` / `getSmtpConfig()` | Configured? / resolved config. |
-| `mailer.resetCache()` | Drop the cached transporter (tests / env change). |
-| `resolveSmtpConfig(options)` | Pure env → `SmtpConfig \| null`. |
-| `isValidEmail(value)` | Pragmatic address shape check. |
+One entry point: `@andrewpopov/mailer-kit` (`dist/index.js`).
 
-`SendMailInput`: `{ to, subject, text, html?, attachments? }`.
-`MailerOptions`: `env`, `envKeys`, `defaultHost`, `defaultPort`, `timeoutMs`, `allowInsecureStarttls`, `onSent`, `onSkipped`, `transportFactory`.
+### Functions
+
+- `createMailer(options: MailerOptions = {}): Mailer`: builds a mailer bound to `options`. Config is read lazily on each call; only the transporter is cached.
+- `resolveSmtpConfig(options: MailerOptions = {}): SmtpConfig | null`: pure env to config. `null` when the user or pass env var is empty or absent. Throws `MailerConfigurationError` (`host`: "SMTP host is required — set SMTP_HOST (or pass defaultHost)", or a host with whitespace; `port`: "SMTP_PORT must be an integer between 1 and 65535", or a bad `defaultPort`; `from`: bad `MAIL_FROM`; `timeout`: "timeoutMs must be a positive integer"). `secure` is true only on port 465; `requireTLS` is `!secure && !allowInsecureStarttls`.
+- `isValidEmail(value: string | null | undefined): boolean`: trimmed value matches `^[^\s@]+@[^\s@]+\.[^\s@]+$`.
+- `isValidFromAddress(value: string | null | undefined): boolean`: a bare email, or `Name <email>` with a non-empty name and balanced brackets; any control character returns `false`.
+
+### `Mailer`
+
+- `isEmailConfigured(): boolean`.
+- `getSmtpConfig(): SmtpConfig | null`.
+- `sendMail(input: SendMailInput): Promise<void>`: throws `Error("Email is not configured (set SMTP_USER and SMTP_PASS)")` when unconfigured, and rethrows transport errors. Calls `onSent` after a successful send.
+- `sendMailBestEffort(input: SendMailInput): Promise<SendMailResult>`: `{ sent: false }` (calling `onSkipped`) when unconfigured; `{ sent: true }` after sending; transport errors still throw.
+- `resetCache(): void`: drops the cached transporter.
+
+### Classes
+
+- `MailerConfigurationError extends Error`: `name` is `'MailerConfigurationError'`; `code: MailerConfigurationErrorCode`; constructor `(code, message)`.
+
+### Types
+
+- `MailerOptions`: `env?` (default `process.env`), `envKeys?`, `defaultHost?` (no default), `defaultPort?` (`587`), `allowInsecureStarttls?` (`false`), `timeoutMs?` (`10000`, applied to connection, greeting and socket), `onSent?(info: { to, subject, attachments: number })`, `onSkipped?(info: { to, subject })`, `transportFactory?(config: SmtpConfig): Transporter` (default `nodemailer.createTransport`).
+- `MailerEnvKeys`: `host?`, `port?`, `user?`, `pass?`, `from?`; the env var names to read instead of the defaults.
+- `MailerConfigurationErrorCode`: `'host' | 'port' | 'from' | 'timeout'`.
+- `Mailer`: above.
+- `SmtpConfig`: `host`, `port`, `secure`, `requireTLS`, `connectionTimeout`, `greetingTimeout`, `socketTimeout`, `user`, `pass`, `from`.
+- `SendMailInput`: `to`, `subject`, `text`, `html?`, `attachments?: MailAttachment[]`.
+- `MailAttachment`: `filename`, `content: Buffer`, `contentType?`.
+- `SendMailResult`: `{ sent: boolean }`; `false` means email was not configured.
 
 ### Remapping env var names
 
