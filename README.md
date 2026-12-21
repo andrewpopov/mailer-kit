@@ -60,7 +60,7 @@ One entry point: `@andrewpopov/mailer-kit` (`dist/index.js`).
 ### Functions
 
 - `createMailer(options: MailerOptions = {}): Mailer`: builds a mailer bound to `options`. Config is read lazily on each call; only the transporter is cached.
-- `resolveSmtpConfig(options: MailerOptions = {}): SmtpConfig | null`: pure env to config. `null` when the user or pass env var is empty or absent. Throws `MailerConfigurationError` (`host`: "SMTP host is required — set SMTP_HOST (or pass defaultHost)", or a host with whitespace; `port`: "SMTP_PORT must be an integer between 1 and 65535", or a bad `defaultPort`; `from`: bad `MAIL_FROM`; `timeout`: "timeoutMs must be a positive integer"). `secure` is true only on port 465; `requireTLS` is `!secure && !allowInsecureStarttls`.
+- `resolveSmtpConfig(options: MailerOptions = {}): SmtpConfig | null`: pure env to config. `null` when the user or pass env var is empty or absent. Throws `MailerConfigurationError` (`host`: "SMTP host is required — set SMTP_HOST (or pass defaultHost)", or a host with whitespace; `port`: "SMTP_PORT must be an integer between 1 and 65535", or a bad `defaultPort`; `from`: bad `MAIL_FROM`, or `MAIL_FROM` unset while `SMTP_USER` is not a bare email: "MAIL_FROM must be a valid email address"; `timeout`: "timeoutMs must be a positive integer"). `secure` is true only on port 465; `requireTLS` is `!secure && !allowInsecureStarttls`.
 - `isValidEmail(value: string | null | undefined): boolean`: trimmed value matches `^[^\s@]+@[^\s@]+\.[^\s@]+$`.
 - `isValidFromAddress(value: string | null | undefined): boolean`: a bare email, or `Name <email>` with a non-empty name and balanced brackets; any control character returns `false`.
 
