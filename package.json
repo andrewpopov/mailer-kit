@@ -52,7 +52,7 @@
     "hooks": "git config core.hooksPath .githooks"
   },
   "dependencies": {
-    "nodemailer": "^10.3.1"
+    "nodemailer": "^10.6.11"
   },
   "devDependencies": {
     "@andrewpopov/deploy-kit": "0.37.1",
